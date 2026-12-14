@@ -408,18 +408,13 @@ with tab_comp:
 # ==============================================================================
 with tab_pred:
     st.subheader("Predictive Modeling & Algorithm Comparison Matrix")
-    min_rows_required = 10
+    min_rows_required = 30
     if len(df.columns) < 2 or len(filtered_df) < min_rows_required:
         st.warning(
             f"At least {min_rows_required} rows and 2 columns are needed to train predictive models "
             f"(currently {len(filtered_df)} rows)."
         )
     else:
-        if len(filtered_df) < 30:
-            st.caption(
-                f"Note: Only {len(filtered_df)} rows are available—results on small datasets may vary."
-            )
-
         p1, p2, p3 = st.columns([2, 2, 1])
         with p1:
             default_target_idx = len(df.columns) - 1
