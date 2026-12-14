@@ -58,7 +58,7 @@ def clean_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     cleaned = df.copy()
     cleaned.columns = [str(c).strip() for c in cleaned.columns]
     for col in cleaned.columns:
-        if cleaned[col].dtype == object:
+        if cleaned[col].dtype == object or pd.api.types.is_string_dtype(cleaned[col]):
             # Strip currency symbols, commas, and whitespace before numeric conversion
             stripped = (
                 cleaned[col]
