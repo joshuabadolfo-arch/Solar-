@@ -457,13 +457,12 @@ with tab_pred:
                         random_state=42,
                     )
                 )
-                st.info(target_note)
 
                 st.markdown("#### Model Performance Comparison Matrix")
                 st.dataframe(
                     comparison_df.style.highlight_max(
                         subset=["Accuracy", "Precision", "Recall", "F1-Score", "ROC-AUC"],
-                        color="#d1fae5",
+                        color="#fef08a",
                     ).format(
                         {
                             "Accuracy": "{:.4f}",
