@@ -85,7 +85,10 @@ def train_and_evaluate_models(
     if pd.api.types.is_numeric_dtype(work_df[target_col]) and work_df[target_col].nunique() > 2:
         median_val = float(work_df[target_col].median())
         y = (work_df[target_col] >= median_val).astype(int)
-        target_note = f"Binary target derived from `{target_col}`: **1 = High (>= {median_val:,.2f})**, **0 = Low (< {median_val:,.2f})**"
+        target_note = (
+            f"Binary target derived from `{target_col}`: "
+            f"**1 = High (>= {median_val:,.2f})**, **0 = Low (< {median_val:,.2f})**"
+        )
     else:
         unique_vals = work_df[target_col].astype(str).unique().tolist()
         if len(unique_vals) < 2:
@@ -93,6 +96,9 @@ def train_and_evaluate_models(
         positive_label = sorted(unique_vals)[-1]
         y = (work_df[target_col].astype(str) == positive_label).astype(int)
         target_note = f"Binary target on `{target_col}`: **1 = '{positive_label}'**, **0 = Other**"
+
+    if y.nunique() < 2:
+        raise ValueError("Target variable has only one class after filtering; cannot train classifier.")
 
     X = work_df[feature_cols]
 
@@ -127,11 +133,20 @@ def train_and_evaluate_models(
             )
         )
 
+    if not transformers:
+        raise ValueError("No usable predictor features found.")
+
     preprocessor = ColumnTransformer(transformers=transformers)
 
+    class_counts = y.value_counts()
+    stratify_arg = y if class_counts.min() >= 2 else None
+
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=test_size, random_state=random_state, stratify=y
+        X, y, test_size=test_size, random_state=random_state, stratify=stratify_arg
     )
+
+    if y_test.nunique() < 2:
+        raise ValueError("Test split contains only one class. Try adjusting the test split % or filters.")
 
     models = {
         "Logistic Regression": LogisticRegression(max_iter=1000, random_state=random_state),
@@ -329,7 +344,9 @@ with tab_comp:
             row_dim = st.selectbox("Row Dimension", categorical_cols, index=0)
         with cm2:
             col_options = ["None (Single Dimension)"] + [c for c in categorical_cols if c != row_dim]
-            col_dim = st.selectbox("Column Dimension", col_options, index=1 if len(col_options) > 1 else 0)
+            col_dim = st.selectbox(
+                "Column Dimension", col_options, index=1 if len(col_options) > 1 else 0
+            )
         with cm3:
             val_metric = st.selectbox("Value Metric", numeric_cols, index=0)
         with cm4:
@@ -341,11 +358,14 @@ with tab_comp:
                 .agg(["count", "sum", "mean", "median", "std"])
                 .sort_values("sum", ascending=False)
             )
-            comp_matrix["Share (%)"] = (comp_matrix["sum"] / comp_matrix["sum"].sum()) * 100
+            total_sum = comp_matrix["sum"].sum()
+            comp_matrix["Share (%)"] = (
+                (comp_matrix["sum"] / total_sum) * 100 if total_sum != 0 else 0.0
+            )
             st.dataframe(
-                comp_matrix.style.background_gradient(cmap="Blues", subset=["sum", "Share (%)"]).format(
-                    "{:,.2f}"
-                ),
+                comp_matrix.style.background_gradient(
+                    cmap="Blues", subset=["sum", "Share (%)"]
+                ).format("{:,.2f}"),
                 use_container_width=True,
             )
         else:
@@ -365,7 +385,9 @@ with tab_comp:
             )
 
             # Heatmap visualization of the comparison matrix (excluding Total row/col)
-            plot_pivot = pivot_df.drop(index="Total", errors="ignore").drop(columns="Total", errors="ignore")
+            plot_pivot = pivot_df.drop(index="Total", errors="ignore").drop(
+                columns="Total", errors="ignore"
+            )
             fig_heat = px.imshow(
                 plot_pivot,
                 text_auto=".2s",
@@ -375,7 +397,9 @@ with tab_comp:
             )
             st.plotly_chart(fig_heat, use_container_width=True)
     else:
-        st.info("At least 1 categorical column and 1 numeric column are required to build a Comparison Matrix.")
+        st.info(
+            "At least 1 categorical column and 1 numeric column are required to build a Comparison Matrix."
+        )
 
 # ==============================================================================
 # TAB 3: PREDICTIVE ANALYTICS & MODEL COMPARISON MATRIX
@@ -388,7 +412,9 @@ with tab_pred:
         p1, p2, p3 = st.columns([2, 2, 1])
         with p1:
             default_target_idx = len(df.columns) - 1
-            target_col = st.selectbox("Select Target Variable to Predict", df.columns.tolist(), index=default_target_idx)
+            target_col = st.selectbox(
+                "Select Target Variable to Predict", df.columns.tolist(), index=default_target_idx
+            )
         with p2:
             available_features = [c for c in df.columns if c != target_col]
             selected_features = st.multiselect(
@@ -476,7 +502,9 @@ with tab_roc:
     st.subheader("ROC Curve Comparison & Classification Confusion Matrix")
 
     if "roc_data" not in st.session_state or "predictions_store" not in st.session_state:
-        st.info("Configure your target and features in **Tab 3 (Predictive Analytics)** first to generate ROC curves.")
+        st.info(
+            "Configure your target and features in **Tab 3 (Predictive Analytics)** first to generate ROC curves."
+        )
     else:
         roc_data = st.session_state["roc_data"]
         predictions_store = st.session_state["predictions_store"]
@@ -517,7 +545,9 @@ with tab_roc:
             st.plotly_chart(fig_roc, use_container_width=True)
 
         with r_right:
-            selected_model = st.selectbox("Inspect Model Confusion Matrix", list(predictions_store.keys()))
+            selected_model = st.selectbox(
+                "Inspect Model Confusion Matrix", list(predictions_store.keys())
+            )
             threshold = st.slider(
                 "Decision Probability Threshold",
                 min_value=0.05,
