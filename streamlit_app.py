@@ -59,7 +59,6 @@ def clean_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     cleaned.columns = [str(c).strip() for c in cleaned.columns]
     for col in cleaned.columns:
         if cleaned[col].dtype == object or pd.api.types.is_string_dtype(cleaned[col]):
-            # Strip currency symbols, commas, and whitespace before numeric conversion
             stripped = (
                 cleaned[col]
                 .astype(str)
@@ -70,6 +69,18 @@ def clean_dataframe(df: pd.DataFrame) -> pd.DataFrame:
             if numeric_try.notna().mean() > 0.85 and cleaned[col].notna().mean() > 0.5:
                 cleaned[col] = numeric_try
     return cleaned
+
+
+def highlight_best_cells(df_in: pd.DataFrame, metric_cols: list[str]) -> pd.DataFrame:
+    styles = pd.DataFrame("", index=df_in.index, columns=df_in.columns)
+    for col in metric_cols:
+        if col in df_in.columns:
+            max_val = df_in[col].max()
+            is_max = df_in[col] == max_val
+            styles.loc[is_max, col] = (
+                "background-color: #fef08a; color: #111827; font-weight: 700;"
+            )
+    return styles
 
 
 @st.cache_data(show_spinner="Training predictive models & computing ROC metrics...")
@@ -87,9 +98,6 @@ def train_and_evaluate_models(
             f"Only {len(work_df)} non-null rows available for `{target_col}`."
         )
 
-    # Determine binary target:
-    # - If numeric with >2 unique values, binarize at median (High vs Low)
-    # - Otherwise create binary indicator for the top sorted class vs rest
     if pd.api.types.is_numeric_dtype(work_df[target_col]) and work_df[target_col].nunique() > 2:
         median_val = float(work_df[target_col].median())
         y = (work_df[target_col] >= median_val).astype(int)
@@ -226,7 +234,6 @@ def train_and_evaluate_models(
     return comparison_df, roc_data, predictions_store, feature_importance_df, target_note
 
 
-# --- Header & Data Loading ---
 st.title("Domestic Trade Statistics — Analytics & Predictive Suite")
 st.caption(
     "Descriptive Analytics • Comparison Matrix • Predictive Modeling • ROC Curve & Confusion Matrix"
@@ -264,7 +271,6 @@ df = clean_dataframe(df)
 numeric_cols = df.select_dtypes(include="number").columns.tolist()
 categorical_cols = [c for c in df.columns if c not in numeric_cols]
 
-# Global Sidebar Filters
 with st.sidebar:
     st.header("2. Global Filters")
     filtered_df = df.copy()
@@ -279,7 +285,6 @@ with st.sidebar:
     st.caption(f"Source: {source_label}")
     st.caption(f"Active rows: **{len(filtered_df):,}** / {len(df):,}")
 
-# Top KPI Bar
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Records (Filtered)", f"{len(filtered_df):,}")
 k2.metric("Total Features", f"{len(filtered_df.columns)}")
@@ -289,7 +294,6 @@ if numeric_cols:
 else:
     k4.metric("Categorical Fields", f"{len(categorical_cols)}")
 
-# --- Main Navigation Tabs ---
 tab_desc, tab_comp, tab_pred, tab_roc = st.tabs(
     [
         "1. Descriptive Analytics",
@@ -299,9 +303,6 @@ tab_desc, tab_comp, tab_pred, tab_roc = st.tabs(
     ]
 )
 
-# ==============================================================================
-# TAB 1: DESCRIPTIVE ANALYTICS
-# ==============================================================================
 with tab_desc:
     st.subheader("Statistical Summary & Data Quality")
     if numeric_cols:
@@ -348,9 +349,6 @@ with tab_desc:
     with st.expander("Preview Raw / Filtered Dataset"):
         st.dataframe(filtered_df.head(200), use_container_width=True)
 
-# ==============================================================================
-# TAB 2: COMPARISON MATRIX
-# ==============================================================================
 with tab_comp:
     st.subheader("Cross-Dimensional Comparison Matrix")
     if len(categorical_cols) >= 1 and len(numeric_cols) >= 1:
@@ -399,7 +397,6 @@ with tab_comp:
                 use_container_width=True,
             )
 
-            # Heatmap visualization of the comparison matrix (excluding Total row/col)
             plot_pivot = pivot_df.drop(index="Total", errors="ignore").drop(
                 columns="Total", errors="ignore"
             )
@@ -416,9 +413,6 @@ with tab_comp:
             "At least 1 categorical column and 1 numeric column are required to build a Comparison Matrix."
         )
 
-# ==============================================================================
-# TAB 3: PREDICTIVE ANALYTICS & MODEL COMPARISON MATRIX
-# ==============================================================================
 with tab_pred:
     st.subheader("Predictive Modeling & Algorithm Comparison Matrix")
     min_rows_required = 30
@@ -459,10 +453,10 @@ with tab_pred:
                 )
 
                 st.markdown("#### Model Performance Comparison Matrix")
+                metric_cols = ["Accuracy", "Precision", "Recall", "F1-Score", "ROC-AUC"]
                 st.dataframe(
-                    comparison_df.style.highlight_max(
-                        subset=["Accuracy", "Precision", "Recall", "F1-Score", "ROC-AUC"],
-                        color="#fef08a",
+                    comparison_df.style.apply(
+                        lambda _: highlight_best_cells(comparison_df, metric_cols), axis=None
                     ).format(
                         {
                             "Accuracy": "{:.4f}",
@@ -506,16 +500,12 @@ with tab_pred:
                         )
                         st.plotly_chart(fig_imp, use_container_width=True)
 
-                # Store results in session state for Tab 4
                 st.session_state["roc_data"] = roc_data
                 st.session_state["predictions_store"] = predictions_store
                 st.session_state["target_note"] = target_note
             except Exception as exc:
                 st.error(f"Could not train models with current selection: {exc}")
 
-# ==============================================================================
-# TAB 4: ROC CURVE & CONFUSION MATRIX
-# ==============================================================================
 with tab_roc:
     st.subheader("ROC Curve Comparison & Classification Confusion Matrix")
 
