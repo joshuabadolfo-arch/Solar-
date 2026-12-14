@@ -59,11 +59,14 @@ def clean_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     cleaned.columns = [str(c).strip() for c in cleaned.columns]
     for col in cleaned.columns:
         if cleaned[col].dtype == object:
-            # Try converting numeric strings with commas (e.g., "1,250.50")
-            numeric_try = pd.to_numeric(
-                cleaned[col].astype(str).str.replace(",", "", regex=False),
-                errors="coerce",
+            # Strip currency symbols, commas, and whitespace before numeric conversion
+            stripped = (
+                cleaned[col]
+                .astype(str)
+                .str.replace(r"[$€£¥,\s]", "", regex=True)
+                .str.strip()
             )
+            numeric_try = pd.to_numeric(stripped, errors="coerce")
             if numeric_try.notna().mean() > 0.85 and cleaned[col].notna().mean() > 0.5:
                 cleaned[col] = numeric_try
     return cleaned
@@ -79,9 +82,14 @@ def train_and_evaluate_models(
 ):
     work_df = df[feature_cols + [target_col]].dropna(subset=[target_col]).copy()
 
+    if len(work_df) < 10:
+        raise ValueError(
+            f"Only {len(work_df)} non-null rows available for `{target_col}`."
+        )
+
     # Determine binary target:
     # - If numeric with >2 unique values, binarize at median (High vs Low)
-    # - If categorical/binary, take top class vs rest or 2 classes directly
+    # - Otherwise create binary indicator for the top sorted class vs rest
     if pd.api.types.is_numeric_dtype(work_df[target_col]) and work_df[target_col].nunique() > 2:
         median_val = float(work_df[target_col].median())
         y = (work_df[target_col] >= median_val).astype(int)
@@ -90,15 +98,23 @@ def train_and_evaluate_models(
             f"**1 = High (>= {median_val:,.2f})**, **0 = Low (< {median_val:,.2f})**"
         )
     else:
-        unique_vals = work_df[target_col].astype(str).unique().tolist()
+        unique_vals = work_df[target_col].dropna().astype(str).unique().tolist()
         if len(unique_vals) < 2:
-            raise ValueError("Target column needs at least 2 distinct values for classification.")
+            raise ValueError(
+                f"Target column `{target_col}` needs at least 2 distinct non-null values for classification."
+            )
         positive_label = sorted(unique_vals)[-1]
         y = (work_df[target_col].astype(str) == positive_label).astype(int)
-        target_note = f"Binary target on `{target_col}`: **1 = '{positive_label}'**, **0 = Other**"
+        target_note = (
+            f"Binary target on `{target_col}`: **1 = '{positive_label}'**, **0 = Other**"
+        )
 
-    if y.nunique() < 2:
-        raise ValueError("Target variable has only one class after filtering; cannot train classifier.")
+    class_counts = y.value_counts()
+    if y.nunique() < 2 or class_counts.min() < 2:
+        raise ValueError(
+            "Target classes are too imbalanced or only 1 class is present. "
+            "Try selecting a target column with more variation (like `Value (USD)` or `Quantity (MT)`) or clearing global filters."
+        )
 
     X = work_df[feature_cols]
 
@@ -138,16 +154,13 @@ def train_and_evaluate_models(
 
     preprocessor = ColumnTransformer(transformers=transformers)
 
-    class_counts = y.value_counts()
-    stratify_arg = y if class_counts.min() >= 2 else None
-
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=test_size, random_state=random_state, stratify=stratify_arg
+        X, y, test_size=test_size, random_state=random_state, stratify=y
     )
 
-    if y_test.nunique() < 2:
+    if y_train.nunique() < 2 or y_test.nunique() < 2:
         raise ValueError(
-            "Test split contains only one class. Try adjusting the test split % or filters."
+            "Train or test split ended up with only one class. Try adjusting the Test Split %."
         )
 
     models = {
