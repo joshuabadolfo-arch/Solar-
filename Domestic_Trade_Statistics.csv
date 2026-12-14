@@ -1,4 +1,4 @@
-﻿Trade ID,Year,Quarter,Origin Region,Destination Region,Mode of Transport,Commodity Category,Quantity (MT),Value (USD)
+Trade ID,Year,Quarter,Origin Region,Destination Region,Mode of Transport,Commodity Category,Quantity (MT),Value (USD)
 DTS-2024-001,2024,Q1,National Capital Region,Central Visayas,Coastwise / Maritime,Food & Live Animals,"14,250.50","$1,850,000.00"
 DTS-2024-002,2024,Q1,Central Luzon,Western Visayas,Coastwise / Maritime,Manufactured Goods,"8,100.00","$2,400,000.00"
 DTS-2024-003,2024,Q1,Northern Mindanao,National Capital Region,Coastwise / Maritime,Agricultural Raw Materials,"22,400.75","$3,120,000.00"
@@ -20,8 +20,12 @@ DTS-2024-018,2024,Q4,Central Luzon,National Capital Region,Overland / Road,Food 
 DTS-2025-001,2025,Q1,National Capital Region,Central Visayas,Coastwise / Maritime,Food & Live Animals,"15,100.00","$1,980,000.00"
 DTS-2025-002,2025,Q1,Central Luzon,Western Visayas,Coastwise / Maritime,Manufactured Goods,"8,900.00","$2,620,000.00"
 DTS-2025-003,2025,Q1,Northern Mindanao,National Capital Region,Coastwise / Maritime,Agricultural Raw Materials,"23,800.00","$3,350,000.00"
-DTS-2025-004,2025,Q1,CALABARZON,Davao Region,Air Freight,Machinery & Transport Equipment,490.00,"$5,150,000.00"
+DTS-2025-004,2025,Q1,CALABARZON,Davao Region,Air Freight,Machinery & Transport Equipment,490.00","$5,150,000.00"
 DTS-2025-005,2025,Q1,Central Visayas,Northern Mindanao,Coastwise / Maritime,Mineral Fuels & Lubricants,"32,500.00","$5,850,000.00"
 DTS-2025-006,2025,Q1,Western Visayas,National Capital Region,Coastwise / Maritime,Beverages & Tobacco,"12,400.00","$1,750,000.00"
 DTS-2025-007,2025,Q1,Davao Region,Central Luzon,Coastwise / Maritime,"Crude Materials, Inedible","17,600.00","$2,100,000.00"
-Total,,,,,,,"389,033.50","$79,500,000.00"
+DTS-2025-008,2025,Q2,National Capital Region,Western Visayas,Coastwise / Maritime,Food & Live Animals,"16,200.00","$2,120,000.00"
+DTS-2025-009,2025,Q2,Central Luzon,CALABARZON,Overland / Road,Manufactured Goods,"24,300.00","$5,850,000.00"
+DTS-2025-010,2025,Q2,Northern Mindanao,Central Visayas,Coastwise / Maritime,Mineral Fuels & Lubricants,"29,800.00","$5,350,000.00"
+DTS-2025-011,2025,Q2,CALABARZON,Central Luzon,Overland / Road,Chemicals & Related Products,"13,750.00","$1,620,000.00"
+DTS-2025-012,2025,Q2,Western Visayas,Davao Region,Coastwise / Maritime,Beverages & Tobacco,"11,900.00","$1,690,000.00"
