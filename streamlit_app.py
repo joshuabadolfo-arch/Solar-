@@ -4,6 +4,7 @@ import plotly.express as px
 import streamlit as st
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, precision_score, recall_score
 from sklearn.model_selection import train_test_split
@@ -19,7 +20,9 @@ st.title("Domestic Trade Statistics — Model Performance Comparison")
 
 
 def clean_numeric_series(series: pd.Series) -> pd.Series:
-    """Remove currency symbols and thousand separators before converting to float."""
+    """Strip currency signs, commas, and whitespace before converting to float."""
+    if pd.api.types.is_numeric_dtype(series):
+        return pd.to_numeric(series, errors="coerce")
     cleaned = (
         series.astype(str)
         .str.replace("$", "", regex=False)
@@ -53,8 +56,8 @@ def load_dataset(uploaded) -> pd.DataFrame:
 uploaded_file = st.file_uploader("Upload CSV dataset", type=["csv"])
 df = load_dataset(uploaded_file)
 
-# Clean numeric columns that may contain '$' or ','
-for col in ["Quantity (MT)", "Value (USD)"]:
+# Clean all known numeric columns (handles strings like '14,250.50' and '$1,850,000')
+for col in ["Year", "Quantity (MT)", "Value (USD)"]:
     if col in df.columns:
         df[col] = clean_numeric_series(df[col])
 
@@ -75,6 +78,13 @@ threshold = st.sidebar.number_input(
     step=250000,
 )
 df["High Value Shipment"] = (df["Value (USD)"] >= threshold).astype(int)
+
+if df["High Value Shipment"].nunique() < 2:
+    st.warning(
+        "All rows fall into a single class at this threshold. "
+        "Adjust the High Value Threshold in the sidebar so both 0 and 1 classes exist."
+    )
+    st.stop()
 
 available_features = [
     col for col in df.columns
@@ -105,20 +115,35 @@ if not selected_features:
 test_split_pct = st.slider("Test Split %", min_value=10, max_value=40, value=25, step=5)
 test_size = test_split_pct / 100.0
 
-X = df[selected_features]
-y = df["High Value Shipment"]
+X = df[selected_features].copy()
+y = df["High Value Shipment"].copy()
 
-cat_cols = [
-    c for c in selected_features
-    if df[c].dtype == "object" or str(df[c].dtype) == "category"
-]
-num_cols = [c for c in selected_features if c not in cat_cols]
+# Strictly separate numeric vs categorical columns and enforce clean dtypes
+num_cols = []
+cat_cols = []
+for col in selected_features:
+    converted = clean_numeric_series(X[col])
+    if pd.api.types.is_numeric_dtype(X[col]) or converted.notna().mean() > 0.9:
+        X[col] = converted.astype(float)
+        num_cols.append(col)
+    else:
+        X[col] = X[col].fillna("Unknown").astype(str)
+        cat_cols.append(col)
 
 transformers = []
 if cat_cols:
-    transformers.append(("cat", OneHotEncoder(handle_unknown="ignore"), cat_cols))
+    cat_pipe = Pipeline([
+        ("imputer", SimpleImputer(strategy="constant", fill_value="Unknown")),
+        ("encoder", OneHotEncoder(handle_unknown="ignore")),
+    ])
+    transformers.append(("cat", cat_pipe, cat_cols))
+
 if num_cols:
-    transformers.append(("num", StandardScaler(), num_cols))
+    num_pipe = Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler()),
+    ])
+    transformers.append(("num", num_pipe, num_cols))
 
 preprocessor = ColumnTransformer(transformers=transformers)
 
